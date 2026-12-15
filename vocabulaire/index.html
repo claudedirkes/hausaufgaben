@@ -321,8 +321,12 @@ const TTS='speechSynthesis' in window;
 let voices=[];
 function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){voices=[]}}
 const voiceFor=lang=>voices.find(v=>v.lang.replace('_','-')===lang)||voices.find(v=>v.lang.slice(0,2)===lang.slice(0,2));
+/* iPhone: Ton auch bei Stummschalter abspielen (wo der Browser das kann) */
+function audioMode(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
 function speak(text,lang){
   if(!TTS)return;
+  if(micOn&&DIC)DIC.stop().catch(()=>{});
+  audioMode('playback');
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(String(text).replace(/\(.*?\)/g,'').replace(/\s*[;/]\s*/g,', '));
@@ -336,6 +340,7 @@ let AC=null;
 const SFX={ok:[[660,.12,0],[990,.22,.1]],bad:[[260,.18,0,'triangle'],[196,.3,.14,'triangle']],win:[[523,.14,0],[659,.14,.12],[784,.14,.24],[1047,.45,.36]],fire:[[784,.1,0],[988,.1,.08],[1175,.2,.16]]};
 function tone(seq){
   if(!S.set.sfx)return;
+  if(!micOn)audioMode('playback');
   try{
     AC=AC||new (window.AudioContext||window.webkitAudioContext)();
     const t0=AC.currentTime+.02;
@@ -590,6 +595,7 @@ $('#quiz').addEventListener('click',e=>{
     if(TTS)speechSynthesis.cancel();
     micText='';micMsg='';$('#ans').value='';
     micLang=sides(Q.queue[0])[1].lang||'fr-FR';
+    audioMode('play-and-record');
     DIC.start().catch(err=>{
       const c=err&&(err.code||err.reason||err.message);
       micOn=false;
@@ -694,6 +700,7 @@ function wire(d){
   d.onFinal(({text})=>{micText=(micText+' '+text).trim();const a=$('#ans');if(a)a.value=micText});
   d.onState(({state})=>{
     const was=micOn;micOn=state==='listening';
+    if(was&&!micOn)audioMode('playback');
     const b=$('.mic');if(b)b.classList.toggle('on',micOn);
     if(was&&!micOn){const f=$('#f'),a=$('#ans');if(f&&a&&a.value.trim())f.requestSubmit()}
   });
